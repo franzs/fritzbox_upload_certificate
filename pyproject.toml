@@ -1,0 +1,31 @@
+[project]
+name = "fritzbox-upload-certificate"
+version = "0.1.0"
+description = "Upload a certificate and a private key to a FRITZ!Box."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.10"
+dependencies = ["requests"]
+
+[dependency-groups]
+dev = [
+  "mypy==2.4.1",
+  "ruff==0.17.6",
+  "types-requests",
+  "typing-extensions",
+]
+
+[tool.ruff.lint]
+extend-select = [
+  "B",   # flake8-bugbear
+  "I",   # isort
+  "PYI", # flake8-pyi
+  "RUF", # ruff-specific rules
+  "SIM", # flake8-simplify
+  "UP",  # pyupgrade
+]
+
+[tool.mypy]
+files = ["fritzbox_upload_certificate.py"]
+python_version = "3.10"
+strict = true

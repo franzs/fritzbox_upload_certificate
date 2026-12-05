@@ -17,3 +17,17 @@ jobs:
         run: shfmt --indent 2 --case-indent --diff "$SCRIPT"
       - name: shellcheck
         run: shellcheck "$SCRIPT"
+  python:
+    name: python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: ruff check
+        run: uv run ruff check --output-format=github
+      - name: ruff format
+        run: uv run ruff format --check --diff
+      - name: mypy
+        run: uv run mypy
