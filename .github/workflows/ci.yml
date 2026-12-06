@@ -1,16 +1,19 @@
-name: reviewdog
-on: [pull_request]
+name: ci
+on:
+  pull_request:
+permissions:
+  contents: read
 jobs:
-  shellcheck:
-    name: runner / reviewdog
+  shell:
+    name: shell
     runs-on: ubuntu-latest
+    env:
+      SCRIPT: fritzbox_upload_certificate.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install --yes shellcheck shfmt
       - name: shfmt
-        uses: reviewdog/action-shfmt@f0e83599fd97829d6c8e67e3f97ce97d6d89ec68 # v1.2.0
-        with:
-          shfmt_flags: -i 2 -ci
+        run: shfmt --indent 2 --case-indent --diff "$SCRIPT"
       - name: shellcheck
-        uses: reviewdog/action-shellcheck@39385a63cdff3dd57980aa2de7b02d88b9c5a2c8 # v1.36.0
-        with:
-          reporter: github-pr-review
+        run: shellcheck "$SCRIPT"
