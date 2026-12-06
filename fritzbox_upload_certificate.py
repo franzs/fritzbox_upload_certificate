@@ -23,10 +23,12 @@ import argparse
 import hashlib
 import logging
 import os
-import re
 import signal
+import ssl
 import sys
 import tempfile
+import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
@@ -42,18 +44,6 @@ log = logging.getLogger("fritzbox_upload_certificate")
 TIMEOUT = 30  # seconds
 
 INVALID_SID = "0" * 16
-
-SUCCESS_MESSAGE = re.compile(
-    r"^\s*(?:"
-    r"Das SSL-Zertifikat wurde erfolgreich importiert"
-    r"|Import of the SSL certificate was successful"
-    r"|El certificado SSL se ha importado correctamente"
-    r"|Le certificat SSL a été importé"
-    r"|Il certificato SSL è stato importato(?: correttamente)?"
-    r"|Import certyfikatu SSL został pomyślnie zakończony"
-    r")\.$",
-    re.MULTILINE,
-)
 
 
 class FritzBoxError(Exception):
@@ -125,6 +115,13 @@ class FritzBox:
         if self.sid is None:
             raise FritzBoxError("Not logged in.")
 
+        try:
+            start = bundle.index(ssl.PEM_HEADER)
+            end = bundle.index(ssl.PEM_FOOTER, start) + len(ssl.PEM_FOOTER)
+            certificate = ssl.PEM_cert_to_DER_cert(bundle[start:end])
+        except ValueError:
+            raise FritzBoxError("No certificate found in fullchain.") from None
+
         response = self.session.post(
             f"{self.baseurl}/cgi-bin/firmwarecfg",
             data={"sid": self.sid},
@@ -135,11 +132,25 @@ class FritzBox:
         )
         response.raise_for_status()
 
-        if not SUCCESS_MESSAGE.search(response.text):
-            raise FritzBoxError(
-                "Could not import certificate. Maybe an unsupported key type was used. "
-                "Older Fritz!OS versions support RSA keys only."
-            )
+        # The import succeeded if the FRITZ!Box presents the new certificate.
+        url = urllib.parse.urlsplit(self.baseurl)
+        address = (
+            url.hostname or "",
+            url.port if url.scheme == "https" and url.port else 443,
+        )
+        for _ in range(5):
+            try:
+                presented = ssl.get_server_certificate(address, timeout=TIMEOUT)
+                if ssl.PEM_cert_to_DER_cert(presented) == certificate:
+                    return
+            except OSError as e:
+                log.debug("Cannot get certificate presented by FRITZ!Box: %s", e)
+            time.sleep(1)
+
+        raise FritzBoxError(
+            "Could not import certificate. Maybe an unsupported key type was used. "
+            "Older Fritz!OS versions support RSA keys only."
+        )
 
 
 def _log_exchange(response: requests.Response, *args: object, **kwargs: object) -> None:
