@@ -8,6 +8,8 @@ The idea was taken from https://gist.github.com/wikrie/f1d5747a714e0a34d0582981f
 
 You have to provide a baseurl for your FRITZ!Box, a username, a password, a certpath to contain `fullchain.pem` and `privkey.pem`, or a fullchain and privkey file directly. This can be done using environment variables or command line options. Command line options have a higher precedence.
 
+The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. If no scheme is given, `https://` is used.
+
 | Parameter | Environment          | Command line option |
 | --------- | -------------------- | ------------------- |
 | baseurl   | `FRITZBOX_BASEURL`   | `-b`                |
