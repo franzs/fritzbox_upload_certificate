@@ -1,54 +1,64 @@
 # Script to upload certificate to FRITZ!Box
 
-This script allows to upload a certificate and a private key to a FRITZ!Box via curl. It can be used after a new certificate was obtained via Let's Encrypt for example.
+This script allows to upload a certificate and a private key to a FRITZ!Box. It can be used after a new certificate was obtained via Let's Encrypt for example.
 
 The idea was taken from https://gist.github.com/wikrie/f1d5747a714e0a34d0582981f7cb4cfb
 
+There are two versions of the script:
+
+- `fritzbox_upload_certificate.py` is the **Python version**. New features will only be added to this version.
+- `fritzbox_upload_certificate.sh` is the original **shell version**. It is kept to ease migrating to the Python version, but it will not get new features. See [Migrating from the shell version](#migrating-from-the-shell-version).
+
+## Requirements
+
+The Python version requires Python >= 3.10 and the [requests](https://requests.readthedocs.io/) library. Either install requests from your distribution (e.g. `apt install python3-requests` or `dnf install python3-requests`) or via pip, or let [uv](https://docs.astral.sh/uv/) take care of it:
+
+```shell
+uv run fritzbox_upload_certificate.py --help
+```
+
+When calling it from another directory, e.g. from a cron job or a deploy hook, pass the repository directory to uv:
+
+```shell
+uv run --project /path/to/fritzbox_upload_certificate /path/to/fritzbox_upload_certificate/fritzbox_upload_certificate.py --help
+```
+
 ## Usage
 
-You have to provide a baseurl for your FRITZ!Box, a username, a password, a certpath to contain `fullchain.pem` and `privkey.pem`, or a fullchain and privkey file directly. This can be done using environment variables or command line options. Command line options have a higher precedence.
-
-The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. If no scheme is given, `https://` is used.
+You have to provide a baseurl for your FRITZ!Box, a username, a password, a fullchain file and a privkey file. This can be done using environment variables or command line options. Command line options have a higher precedence.
 
 | Parameter | Environment          | Command line option |
 | --------- | -------------------- | ------------------- |
-| baseurl   | `FRITZBOX_BASEURL`   | `-b`                |
-| username  | `FRITZBOX_USERNAME`  | `-u`                |
-| password  | `FRITZBOX_PASSWORD`  | `-p`                |
-| certpath  | `FRITZBOX_CERTPATH`  | `-c`                |
-| fullchain | `FRITZBOX_FULLCHAIN` | `-f`                |
-| privkey   | `FRITZBOX_PRIVKEY`   | `-k`                |
-| debug     | `FRITZBOX_DEBUG`     | `-d`                |
+| baseurl   | `FRITZBOX_BASEURL`   | `-b`, `--baseurl`   |
+| username  | `FRITZBOX_USERNAME`  | `-u`, `--username`  |
+| password  | `FRITZBOX_PASSWORD`  | `-p`, `--password`  |
+| fullchain | `FRITZBOX_FULLCHAIN` | `-f`, `--fullchain` |
+| privkey   | `FRITZBOX_PRIVKEY`   | `-k`, `--privkey`   |
+| debug     | `FRITZBOX_DEBUG`     | `-d`, `--debug`     |
 
-For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty string or use the command line option `-d`. The HTTP requests and responses will be written to a temporary file `fritzbox_debug.XXXXXX` in `$TMPDIR` (default `/tmp`) then. The script prints its location.
+The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. If no scheme is given, `https://` is used.
 
-## Limitations
+For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty string or use the command line option `--debug`. The HTTP requests and responses will be written to a temporary file `fritzbox_debug.XXXXXXXX.log` in `$TMPDIR` (default `/tmp`) then. The script prints its location. The uploaded request body is never written to the debug file, as it contains the private key.
 
-Older Fritz!OS versions support RSA keys only. Newer versions support EC keys, too. EC key support was confirmed with Fritz!OS version 8.25. If a certificate cannot be imported, it is worth checking the key type.
+### Exit codes
 
-This script currently only implements the legacy MD5 challenge-response login. FRITZ!OS >= 7.24 also offers a PBKDF2-based login (via `login_sid.lua?version=2`), which is not supported yet. Computing a PBKDF2 response requires OpenSSL >= 3.0 (`openssl kdf`) which is not available at a large scale yet. As login always happens over TLS, and MD5 is only used inside that encrypted channel, this is considered an acceptable trade-off for now, **provided you never run curl with `-k`/`--insecure`**. PBKDF2 support may be added later once OpenSSL >= 3.0 is more widely available.
+| Exit code | Meaning                                                                    |
+| --------- | -------------------------------------------------------------------------- |
+| 0         | The certificate was uploaded successfully.                                 |
+| 1         | An error occurred, e.g. login failed or the certificate was not accepted.  |
+| 2         | Invalid usage, e.g. an unknown option or a missing setting.                |
 
 ## Examples
 
 Using command line options:
 
 ```shell
-./fritzbox_upload_certificate.sh \
-  -b https://fritzbox.example.com \
-  -u admin \
-  -p secret \
-  -c ./certificates/fritzbox.example.com
-```
-
-or
-
-```shell
-./fritzbox_upload_certificate.sh \
-  -b https://fritzbox.example.com \
-  -u admin \
-  -p secret \
-  -f ./certificates/fritzbox.example.com.crt \
-  -k ./certificates/fritzbox.example.com.key
+./fritzbox_upload_certificate.py \
+  --baseurl https://fritzbox.example.com \
+  --username admin \
+  --password secret \
+  --fullchain ./certificates/fritzbox.example.com/fullchain.pem \
+  --privkey ./certificates/fritzbox.example.com/privkey.pem
 ```
 
 Using environment variables:
@@ -57,20 +67,62 @@ Using environment variables:
 export FRITZBOX_BASEURL=https://fritzbox.example.com
 export FRITZBOX_USERNAME=admin
 export FRITZBOX_PASSWORD=secret
-export FRITZBOX_CERTPATH=./certificates/fritzbox.example.com
-./fritzbox_upload_certificate.sh
-```
-
-or
-
-```shell
-export FRITZBOX_BASEURL=https://fritzbox.example.com
-export FRITZBOX_USERNAME=admin
-export FRITZBOX_PASSWORD=secret
 export FRITZBOX_FULLCHAIN=./certificates/fritzbox.example.com.crt
 export FRITZBOX_PRIVKEY=./certificates/fritzbox.example.com.key
-./fritzbox_upload_certificate.sh
+./fritzbox_upload_certificate.py
 ```
+
+## Limitations
+
+Older Fritz!OS versions support RSA keys only. Newer versions support EC keys, too. EC key support was confirmed with Fritz!OS version 8.25. If a certificate cannot be imported, it is worth checking the key type.
+
+Both versions currently only implement the legacy MD5 challenge-response login. FRITZ!OS >= 7.24 also offers a PBKDF2-based login (via `login_sid.lua?version=2`), which is not supported yet. As login always happens over TLS, and MD5 is only used inside that encrypted channel, this is considered an acceptable trade-off for now, **provided you never disable certificate verification** (e.g. by running curl with `-k`/`--insecure`). PBKDF2 support may be added to the Python version later. It will not be added to the shell version, which would require OpenSSL >= 3.0 (`openssl kdf`).
+
+## Migrating from the shell version
+
+The Python version accepts the same short options and environment variables as the shell version, with the following exceptions.
+
+### No certpath any more
+
+The option `-c` and the environment variable `FRITZBOX_CERTPATH` are gone. Pass the files in that directory explicitly instead:
+
+| Shell version                         | Python version                                                      |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `-c ./certificates/fritzbox.example.com`         | `-f ./certificates/fritzbox.example.com/fullchain.pem -k ./certificates/fritzbox.example.com/privkey.pem` |
+| `FRITZBOX_CERTPATH=./certificates/fritzbox.example.com` | `FRITZBOX_FULLCHAIN=./certificates/fritzbox.example.com/fullchain.pem`<br>`FRITZBOX_PRIVKEY=./certificates/fritzbox.example.com/privkey.pem` |
+
+### Different exit codes
+
+| Situation                          | Shell version | Python version |
+| ---------------------------------- | ------------- | -------------- |
+| Success                            | 0             | 0              |
+| Error during upload                | 1             | 1              |
+| Missing setting                    | 1             | 2              |
+| Unknown option or missing argument | 64            | 2              |
+| `-h`, `--help`                     | 64            | 0              |
+
+### Different error messages
+
+Several error messages have changed, e.g. for missing settings, unreadable files and connection errors. If you evaluate the error messages of the shell version, check them against the Python version.
+
+### Other changes
+
+- Requests time out after 30 seconds.
+- The debug output has a different format and is written to `fritzbox_debug.XXXXXXXX.log`.
+- Usernames containing special characters (e.g. `&` or spaces) are encoded properly.
+- Passwords containing non-ASCII characters are supported.
+
+## Development
+
+The Python tooling is managed with [uv](https://docs.astral.sh/uv/). The same checks as in the CI workflow can be run locally:
+
+```shell
+uv run ruff check
+uv run ruff format --check
+uv run mypy
+```
+
+The shell version is checked with `shfmt --indent 2 --case-indent` and `shellcheck`.
 
 ## Tested with
 
@@ -90,6 +142,6 @@ export FRITZBOX_PRIVKEY=./certificates/fritzbox.example.com.key
 | FRITZ!Repeater 1200 AX    | 7.57     | ❌     |
 | FRITZ!WLAN Repeater DVB-C | 7.01     | ✅     |
 
-Let me know what your results are.
+These results were obtained with the shell version. Let me know what your results are, especially with the Python version.
 
 ![GitHub](https://img.shields.io/github/license/franzs/fritzbox_upload_certificate)
