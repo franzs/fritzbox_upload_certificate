@@ -18,7 +18,7 @@ You have to provide a baseurl for your FRITZ!Box, a username, a password, a cert
 | privkey   | `FRITZBOX_PRIVKEY`   | `-k`                |
 | debug     | `FRITZBOX_DEBUG`     | `-d`                |
 
-For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty string or use the command line option `-d`. The HTTP requests and responses will be written to a temporary file `/tmp/fritzbox_debug.XXXXXX` then.
+For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty string or use the command line option `-d`. The HTTP requests and responses will be written to a temporary file `fritzbox_debug.XXXXXX` in `$TMPDIR` (default `/tmp`) then. The script prints its location.
 
 ## Limitations
 
