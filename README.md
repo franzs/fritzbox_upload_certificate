@@ -14,7 +14,7 @@ You have to provide a baseurl for your FRITZ!Box, a username, a password, a cert
 | username  | `FRITZBOX_USERNAME`  | `-u`                |
 | password  | `FRITZBOX_PASSWORD`  | `-p`                |
 | certpath  | `FRITZBOX_CERTPATH`  | `-c`                |
-| fullchain | `FRITZBOX_FULLCHAIN` | `-c`                |
+| fullchain | `FRITZBOX_FULLCHAIN` | `-f`                |
 | privkey   | `FRITZBOX_PRIVKEY`   | `-k`                |
 | debug     | `FRITZBOX_DEBUG`     | `-d`                |
 
