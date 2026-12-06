@@ -32,41 +32,41 @@ Using command line options:
 
 ```shell
 ./fritzbox_upload_certificate.sh \
-  -b http://fritz.box \
+  -b https://fritzbox.example.com \
   -u admin \
   -p secret \
-  -c ./certificates/fritz.box
+  -c ./certificates/fritzbox.example.com
 ```
 
 or
 
 ```shell
 ./fritzbox_upload_certificate.sh \
-  -b http://fritz.box \
+  -b https://fritzbox.example.com \
   -u admin \
   -p secret \
-  -f ./.lego/certificates/fritz.box.crt \
-  -k ./.lego/certificates/fritz.box.key
+  -f ./certificates/fritzbox.example.com.crt \
+  -k ./certificates/fritzbox.example.com.key
 ```
 
 Using environment variables:
 
 ```shell
-export FRITZBOX_BASEURL=http://fritz.box
+export FRITZBOX_BASEURL=https://fritzbox.example.com
 export FRITZBOX_USERNAME=admin
 export FRITZBOX_PASSWORD=secret
-export FRITZBOX_CERTPATH=./certificates/fritz.box
+export FRITZBOX_CERTPATH=./certificates/fritzbox.example.com
 ./fritzbox_upload_certificate.sh
 ```
 
 or
 
 ```shell
-export FRITZBOX_BASEURL=http://fritz.box
+export FRITZBOX_BASEURL=https://fritzbox.example.com
 export FRITZBOX_USERNAME=admin
 export FRITZBOX_PASSWORD=secret
-export FRITZBOX_FULLCHAIN=./.lego/certificates/fritz.box.crt
-export FRITZBOX_PRIVKEY=./.lego/certificates/fritz.box.key
+export FRITZBOX_FULLCHAIN=./certificates/fritzbox.example.com.crt
+export FRITZBOX_PRIVKEY=./certificates/fritzbox.example.com.key
 ./fritzbox_upload_certificate.sh
 ```
 
