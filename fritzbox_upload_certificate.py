@@ -237,6 +237,50 @@ def presents_default_certificate(baseurl: str) -> bool:
     return ("DNS", "fritz.box") in names
 
 
+def verify_certificate(fullchain: Path, privkey: Path, hostname: str) -> None:
+    """Verify certificate and private key before uploading them.
+
+    A TLS handshake in memory checks that the private key matches the
+    certificate, the chain up to a trusted CA, the validity period and that the
+    certificate is valid for the hostname.
+    """
+
+    def no_password() -> str:
+        raise FritzBoxError("Encrypted private keys are not supported.")
+
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(fullchain)
+    except ssl.SSLError:
+        raise FritzBoxError(f"No valid certificate found in {fullchain}.") from None
+
+    try:
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(fullchain, privkey, password=no_password)
+        client = ssl.create_default_context(
+            cafile=requests.utils.DEFAULT_CA_BUNDLE_PATH
+        )
+        to_server, to_client = ssl.MemoryBIO(), ssl.MemoryBIO()
+        tls_client = client.wrap_bio(to_client, to_server, server_hostname=hostname)
+        tls_server = server.wrap_bio(to_server, to_client, server_side=True)
+        for _ in range(10):
+            done = 0
+            for tls in (tls_client, tls_server):
+                try:
+                    tls.do_handshake()
+                    done += 1
+                except ssl.SSLWantReadError:
+                    pass
+            if done == 2:
+                return
+    except ssl.SSLCertVerificationError as e:
+        raise FritzBoxError(f"Invalid certificate: {e.verify_message}") from None
+    except ssl.SSLError:
+        raise FritzBoxError(
+            f"Invalid private key in {privkey}, or it does not match the certificate."
+        ) from None
+    raise FritzBoxError("Cannot verify certificate.")
+
+
 def read_bundle(fullchain: Path, privkey: Path) -> str:
     """Concatenate certificate chain and private key, dropping empty lines."""
     lines = [
@@ -342,6 +386,12 @@ def main(argv: list[str] | None = None) -> int:
         bundle = read_bundle(args.fullchain, args.privkey)
     except OSError as e:
         sys.exit(f"Cannot read certificate files: {e}")
+
+    hostname = urllib.parse.urlsplit(normalize_baseurl(args.baseurl)).hostname or ""
+    try:
+        verify_certificate(args.fullchain, args.privkey, hostname)
+    except FritzBoxError as e:
+        sys.exit(str(e))
 
     try:
         fritzbox = FritzBox(args.baseurl, args.accept_default_certificate)
