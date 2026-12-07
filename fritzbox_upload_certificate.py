@@ -87,8 +87,13 @@ class FritzBox:
 
         Returns the parsed SessionInfo XML of the response.
         """
-        response = self.session.get(
-            f"{self.baseurl}/login_sid.lua", params=params, timeout=TIMEOUT
+        # The challenge is requested via GET, login and logout data is POSTed.
+        response = self.session.request(
+            "POST" if params else "GET",
+            f"{self.baseurl}/login_sid.lua",
+            params={"version": "2"},
+            data=params or None,
+            timeout=TIMEOUT,
         )
         response.raise_for_status()
         try:
@@ -97,13 +102,14 @@ class FritzBox:
             raise FritzBoxError(f"Invalid response from {response.url}: {e}") from e
 
     def login(self, username: str, password: str) -> Self:
-        challenge = self._call_login_sid().findtext("Challenge")
-        if not challenge:
-            raise FritzBoxError("Invalid challenge received.")
+        challenge = self._call_login_sid().findtext("Challenge") or ""
+        if not challenge.startswith("2$"):
+            raise FritzBoxError(
+                "FRITZ!Box does not offer PBKDF2 login. FRITZ!OS >= 7.24 is required."
+            )
 
-        digest = hashlib.md5(f"{challenge}-{password}".encode("utf-16-le")).hexdigest()
         sid = self._call_login_sid(
-            username=username, response=f"{challenge}-{digest}"
+            username=username, response=pbkdf2_response(challenge, password)
         ).findtext("SID")
         if not sid or sid == INVALID_SID:
             raise FritzBoxError("Login failed.")
@@ -158,6 +164,23 @@ class FritzBox:
             "Could not import certificate. Maybe an unsupported key type was used. "
             "Older Fritz!OS versions support RSA keys only."
         )
+
+
+def pbkdf2_response(challenge: str, password: str) -> str:
+    """Calculate the response to a PBKDF2 challenge.
+
+    The challenge has the format "2$<iter1>$<salt1>$<iter2>$<salt2>", see AVM's
+    technical note "Session-IDs im FRITZ!Box Webinterface".
+    """
+    try:
+        _, iter1, salt1, iter2, salt2 = challenge.split("$")
+        hash1 = hashlib.pbkdf2_hmac(
+            "sha256", password.encode(), bytes.fromhex(salt1), int(iter1)
+        )
+        hash2 = hashlib.pbkdf2_hmac("sha256", hash1, bytes.fromhex(salt2), int(iter2))
+    except ValueError as e:
+        raise FritzBoxError(f"Invalid challenge received: {challenge}") from e
+    return f"{salt2}${hash2.hex()}"
 
 
 def _log_exchange(response: requests.Response, *args: object, **kwargs: object) -> None:
