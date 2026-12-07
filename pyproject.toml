@@ -36,6 +36,10 @@ dev = [
   "typing-extensions",
 ]
 
+[tool.uv]
+# rebuild the project when the version derived from git changes
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+
 [tool.hatch.version]
 source = "vcs"
 
