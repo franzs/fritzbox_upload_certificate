@@ -70,6 +70,10 @@ In addition, there is the command line option `--accept-default-certificate` for
 
 The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. Only `https` is supported. If no scheme is given, `https://` is used.
 
+Before connecting to the FRITZ!Box, the script checks fullchain and privkey: the private key has to match the certificate, the certificate chain has to lead to a trusted CA, the certificate has to be valid and issued for the hostname of the baseurl. So fullchain has to contain the intermediate certificates, too.
+
+The trusted CAs are the ones of [certifi](https://pypi.org/project/certifi/), as used by requests. For a certificate of a private CA, set the environment variable `REQUESTS_CA_BUNDLE` to a file (or directory) containing the CA certificates to trust instead. It is used for both checking the certificate before the upload and connecting to the FRITZ!Box.
+
 For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty string or use the command line option `--debug`. The HTTP requests and responses will be written to a temporary file `fritzbox_debug.XXXXXXXX.log` in `$TMPDIR` (default `/tmp`) then. The script prints its location. The uploaded request body is never written to the debug file, as it contains the private key.
 
 ### First upload
