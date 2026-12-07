@@ -1,11 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.27", "hatch-vcs"]
+build-backend = "hatchling.build"
+
 [project]
 name = "fritzbox-upload-certificate"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Upload a certificate and a private key to a FRITZ!Box."
 readme = "README.md"
 license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Franz Schwartau" }]
 requires-python = ">=3.10"
+keywords = ["fritzbox", "certificate", "tls", "letsencrypt"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Networking",
+]
 dependencies = ["requests"]
+
+[project.urls]
+Homepage = "https://github.com/franzs/fritzbox_upload_certificate"
+Issues = "https://github.com/franzs/fritzbox_upload_certificate/issues"
+
+[project.scripts]
+fritzbox-upload-certificate = "fritzbox_upload_certificate:main"
 
 [dependency-groups]
 dev = [
@@ -14,6 +35,23 @@ dev = [
   "types-requests",
   "typing-extensions",
 ]
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["fritzbox_upload_certificate.py"]
+
+[tool.hatch.build.targets.sdist]
+include = ["fritzbox_upload_certificate.py", "README.md", "LICENSE"]
+
+[tool.semantic_release]
+allow_zero_version = true  # first release is 0.1.0 instead of 1.0.0
+major_on_zero = false      # breaking changes in 0.x only bump the minor version
+tag_format = "v{version}"
+
+[tool.semantic_release.commit_parser_options]
+ignore_merge_commits = false  # the merge commit carries the pull request title
 
 [tool.ruff.lint]
 extend-select = [
