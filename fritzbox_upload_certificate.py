@@ -134,10 +134,7 @@ class FritzBox:
 
         # The import succeeded if the FRITZ!Box presents the new certificate.
         url = urllib.parse.urlsplit(self.baseurl)
-        address = (
-            url.hostname or "",
-            url.port if url.scheme == "https" and url.port else 443,
-        )
+        address = (url.hostname or "", url.port or 443)
         for _ in range(5):
             try:
                 presented = ssl.get_server_certificate(address, timeout=TIMEOUT)
@@ -243,6 +240,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ]
     if missing:
         parser.error(f"missing required settings: {', '.join(missing)}")
+
+    if urllib.parse.urlsplit(normalize_baseurl(args.baseurl)).scheme != "https":
+        parser.error("baseurl must use https")
 
     # environment defaults are not passed through `type`
     args.fullchain = Path(args.fullchain)

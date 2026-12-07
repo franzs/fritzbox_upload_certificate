@@ -66,7 +66,7 @@ You have to provide a baseurl for your FRITZ!Box, a username, a password, a full
 | privkey   | `FRITZBOX_PRIVKEY`   | `-k`, `--privkey`   |
 | debug     | `FRITZBOX_DEBUG`     | `-d`, `--debug`     |
 
-The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. If no scheme is given, `https://` is used.
+The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. Only `https` is supported. If no scheme is given, `https://` is used.
 
 For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty string or use the command line option `--debug`. The HTTP requests and responses will be written to a temporary file `fritzbox_debug.XXXXXXXX.log` in `$TMPDIR` (default `/tmp`) then. The script prints its location. The uploaded request body is never written to the debug file, as it contains the private key.
 
@@ -137,6 +137,7 @@ Several error messages have changed, e.g. for missing settings, unreadable files
 
 ### Other changes
 
+- Only `https` baseurls are accepted. A baseurl with `http://` is rejected.
 - Requests time out after 30 seconds.
 - The debug output has a different format and is written to `fritzbox_debug.XXXXXXXX.log`.
 - Usernames containing special characters (e.g. `&` or spaces) are encoded properly.
