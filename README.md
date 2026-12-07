@@ -11,7 +11,7 @@ There are two versions of the script:
 
 ## Installation
 
-The Python version requires Python >= 3.10. It is available on [PyPI](https://pypi.org/project/fritzbox-upload-certificate/) and as wheel attached to each [GitHub Release](https://github.com/franzs/fritzbox_upload_certificate/releases). Either way, the [requests](https://requests.readthedocs.io/) library is installed automatically, and the command `fritzbox-upload-certificate` becomes available.
+The Python version requires a FRITZ!Box with FRITZ!OS >= 7.24 and Python >= 3.10. It is available on [PyPI](https://pypi.org/project/fritzbox-upload-certificate/) and as wheel attached to each [GitHub Release](https://github.com/franzs/fritzbox_upload_certificate/releases). Either way, the [requests](https://requests.readthedocs.io/) library is installed automatically, and the command `fritzbox-upload-certificate` becomes available.
 
 ### With uv
 
@@ -114,7 +114,9 @@ fritzbox-upload-certificate
 
 Older Fritz!OS versions support RSA keys only. Newer versions support EC keys, too. EC key support was confirmed with Fritz!OS version 8.25. If a certificate cannot be imported, it is worth checking the key type.
 
-Both versions currently only implement the legacy MD5 challenge-response login. FRITZ!OS >= 7.24 also offers a PBKDF2-based login (via `login_sid.lua?version=2`), which is not supported yet. As login always happens over TLS, and MD5 is only used inside that encrypted channel, this is considered an acceptable trade-off for now, **provided you never disable certificate verification** (e.g. by running curl with `-k`/`--insecure`). PBKDF2 support may be added to the Python version later. It will not be added to the shell version, which would require OpenSSL >= 3.0 (`openssl kdf`).
+The Python version logs in using the PBKDF2-based challenge-response login, which is available since FRITZ!OS 7.24. For older FRITZ!OS versions, use the shell version.
+
+The shell version only implements the legacy MD5 challenge-response login. As login always happens over TLS, and MD5 is only used inside that encrypted channel, this is considered an acceptable trade-off, **provided you never disable certificate verification** (e.g. by running curl with `-k`/`--insecure`). PBKDF2 support will not be added to the shell version, which would require OpenSSL >= 3.0 (`openssl kdf`).
 
 ## Migrating from the shell version
 
@@ -145,6 +147,7 @@ Several error messages have changed, e.g. for missing settings, unreadable files
 
 ### Other changes
 
+- Login uses PBKDF2 instead of MD5. This requires FRITZ!OS >= 7.24. For older versions, keep using the shell version.
 - Only `https` baseurls are accepted. A baseurl with `http://` is rejected.
 - Requests time out after 30 seconds.
 - The debug output has a different format and is written to `fritzbox_debug.XXXXXXXX.log`.
