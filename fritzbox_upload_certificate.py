@@ -256,8 +256,15 @@ def verify_certificate(fullchain: Path, privkey: Path, hostname: str) -> None:
     try:
         server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         server.load_cert_chain(fullchain, privkey, password=no_password)
+        # trust the same CAs as requests does
+        ca = (
+            os.environ.get("REQUESTS_CA_BUNDLE")
+            or os.environ.get("CURL_CA_BUNDLE")
+            or requests.utils.DEFAULT_CA_BUNDLE_PATH
+        )
         client = ssl.create_default_context(
-            cafile=requests.utils.DEFAULT_CA_BUNDLE_PATH
+            cafile=None if os.path.isdir(ca) else ca,
+            capath=ca if os.path.isdir(ca) else None,
         )
         to_server, to_client = ssl.MemoryBIO(), ssl.MemoryBIO()
         tls_client = client.wrap_bio(to_client, to_server, server_hostname=hostname)
