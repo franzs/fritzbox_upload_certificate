@@ -66,7 +66,7 @@ You have to provide a baseurl for your FRITZ!Box, a username, a password, a full
 | privkey   | `FRITZBOX_PRIVKEY`   | `-k`, `--privkey`   |
 | debug     | `FRITZBOX_DEBUG`     | `-d`, `--debug`     |
 
-In addition, there is the command line option `--accept-default-certificate` for the first upload, see [First upload](#first-upload).
+In addition, there is the command line option `--accept-default-certificate` for the first upload, see [First upload](#first-upload). The option `-V`, `--version` shows the installed version.
 
 The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. Only `https` is supported. If no scheme is given, `https://` is used.
 

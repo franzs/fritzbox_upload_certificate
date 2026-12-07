@@ -32,6 +32,7 @@ import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -299,6 +300,14 @@ def read_bundle(fullchain: Path, privkey: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def get_version() -> str:
+    """Return the version of the installed package."""
+    try:
+        return version("fritzbox-upload-certificate")
+    except PackageNotFoundError:
+        return "unknown"
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     env = os.environ.get
 
@@ -337,6 +346,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=bool(env("FRITZBOX_DEBUG")),
         help="write HTTP requests and responses to a temporary file (env: FRITZBOX_DEBUG)",
     )  # fmt: skip
+    parser.add_argument(
+        "-V", "--version", action="version", version=f"%(prog)s {get_version()}"
+    )
     parser.add_argument(
         "--accept-default-certificate",
         action="store_true",
