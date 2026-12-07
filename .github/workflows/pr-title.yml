@@ -1,0 +1,9 @@
+name: pr-title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  pull-requests: read
+jobs:
+  pr-title:
+    uses: franzs/python-workflows/.github/workflows/pr-title.yml@v1
