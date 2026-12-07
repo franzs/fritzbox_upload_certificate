@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+
+# Copyright (C) 2020 Franz Schwartau
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+"""Upload a certificate and a private key to a FRITZ!Box."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import logging
+import os
+import re
+import signal
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from collections.abc import Mapping
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import requests
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
+
+log = logging.getLogger("fritzbox_upload_certificate")
+
+TIMEOUT = 30  # seconds
+
+INVALID_SID = "0" * 16
+
+SUCCESS_MESSAGE = re.compile(
+    r"^\s*(?:"
+    r"Das SSL-Zertifikat wurde erfolgreich importiert"
+    r"|Import of the SSL certificate was successful"
+    r"|El certificado SSL se ha importado correctamente"
+    r"|Le certificat SSL a été importé"
+    r"|Il certificato SSL è stato importato(?: correttamente)?"
+    r"|Import certyfikatu SSL został pomyślnie zakończony"
+    r")\.$",
+    re.MULTILINE,
+)
+
+
+class FritzBoxError(Exception):
+    """Raised when an interaction with the FRITZ!Box fails."""
+
+
+class FritzBox:
+    """Session with the web interface of a FRITZ!Box.
+
+    Use it as a context manager to make sure the session is logged out:
+
+        with FritzBox(baseurl).login(username, password) as box:
+            box.upload_certificate(bundle)
+    """
+
+    def __init__(self, baseurl: str) -> None:
+        self.baseurl = normalize_baseurl(baseurl)
+        self.sid: str | None = None
+        self.session = requests.Session()
+        self.session.hooks["response"].append(_log_exchange)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.logout()
+        self.session.close()
+
+    def _call_login_sid(self, **params: str) -> ET.Element:
+        """Call login_sid.lua, which handles challenge, login and logout.
+
+        Returns the parsed SessionInfo XML of the response.
+        """
+        response = self.session.get(
+            f"{self.baseurl}/login_sid.lua", params=params, timeout=TIMEOUT
+        )
+        response.raise_for_status()
+        try:
+            return ET.fromstring(response.content)
+        except ET.ParseError as e:
+            raise FritzBoxError(f"Invalid response from {response.url}: {e}") from e
+
+    def login(self, username: str, password: str) -> Self:
+        challenge = self._call_login_sid().findtext("Challenge")
+        if not challenge:
+            raise FritzBoxError("Invalid challenge received.")
+
+        digest = hashlib.md5(f"{challenge}-{password}".encode("utf-16-le")).hexdigest()
+        sid = self._call_login_sid(
+            username=username, response=f"{challenge}-{digest}"
+        ).findtext("SID")
+        if not sid or sid == INVALID_SID:
+            raise FritzBoxError("Login failed.")
+
+        self.sid = sid
+        return self
+
+    def logout(self) -> None:
+        if self.sid is None:
+            return
+
+        sid, self.sid = self.sid, None
+        try:
+            self._call_login_sid(logout="1", sid=sid)
+        except (requests.RequestException, FritzBoxError) as e:
+            log.warning("Logout failed: %s", e)
+
+    def upload_certificate(self, bundle: str) -> None:
+        if self.sid is None:
+            raise FritzBoxError("Not logged in.")
+
+        response = self.session.post(
+            f"{self.baseurl}/cgi-bin/firmwarecfg",
+            data={"sid": self.sid},
+            files={
+                "BoxCertImportFile": ("BoxCert.pem", bundle, "application/octet-stream")
+            },
+            timeout=TIMEOUT,
+        )
+        response.raise_for_status()
+
+        if not SUCCESS_MESSAGE.search(response.text):
+            raise FritzBoxError(
+                "Could not import certificate. Maybe an unsupported key type was used. "
+                "Older Fritz!OS versions support RSA keys only."
+            )
+
+
+def _log_exchange(response: requests.Response, *args: object, **kwargs: object) -> None:
+    """Log request and response headers and the response body.
+
+    The request body is not logged as it contains the private key.
+    """
+    if not log.isEnabledFor(logging.DEBUG):
+        return
+
+    request = response.request
+    log.debug(
+        "Request: %s %s\n%s\n\nResponse: %s %s\n%s\n\n%s",
+        request.method,
+        request.url,
+        _format_headers(request.headers),
+        response.status_code,
+        response.reason,
+        _format_headers(response.headers),
+        response.text,
+    )
+
+
+def _format_headers(headers: Mapping[str, str]) -> str:
+    return "\n".join(f"  {name}: {value}" for name, value in headers.items())
+
+
+def normalize_baseurl(baseurl: str) -> str:
+    """Strip a trailing slash and default to https if no scheme is given."""
+    baseurl = baseurl.rstrip("/")
+    return baseurl if "://" in baseurl else f"https://{baseurl}"
+
+
+def read_bundle(fullchain: Path, privkey: Path) -> str:
+    """Concatenate certificate chain and private key, dropping empty lines."""
+    lines = [
+        line
+        for path in (fullchain, privkey)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    env = os.environ.get
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "-b", "--baseurl",
+        default=env("FRITZBOX_BASEURL"),
+        help="base URL of the FRITZ!Box, https:// is assumed if no scheme is given "
+        "(env: FRITZBOX_BASEURL)",
+    )  # fmt: skip
+    parser.add_argument(
+        "-u", "--username",
+        default=env("FRITZBOX_USERNAME"),
+        help="username for login (env: FRITZBOX_USERNAME)",
+    )  # fmt: skip
+    parser.add_argument(
+        "-p", "--password",
+        default=env("FRITZBOX_PASSWORD"),
+        help="password for login (env: FRITZBOX_PASSWORD)",
+    )  # fmt: skip
+    parser.add_argument(
+        "-f", "--fullchain",
+        type=Path,
+        default=env("FRITZBOX_FULLCHAIN"),
+        help="file containing the certificate and its chain (env: FRITZBOX_FULLCHAIN)",
+    )  # fmt: skip
+    parser.add_argument(
+        "-k", "--privkey",
+        type=Path,
+        default=env("FRITZBOX_PRIVKEY"),
+        help="file containing the private key (env: FRITZBOX_PRIVKEY)",
+    )  # fmt: skip
+    parser.add_argument(
+        "-d", "--debug",
+        action="store_true",
+        default=bool(env("FRITZBOX_DEBUG")),
+        help="write HTTP requests and responses to a temporary file (env: FRITZBOX_DEBUG)",
+    )  # fmt: skip
+
+    args = parser.parse_args(argv)
+
+    missing = [
+        name
+        for name in ("baseurl", "username", "password", "fullchain", "privkey")
+        if not getattr(args, name)
+    ]
+    if missing:
+        parser.error(f"missing required settings: {', '.join(missing)}")
+
+    # environment defaults are not passed through `type`
+    args.fullchain = Path(args.fullchain)
+    args.privkey = Path(args.privkey)
+
+    return args
+
+
+def setup_debug_logging() -> Path:
+    """Send all debug output (including urllib3's) to a temporary file."""
+    fd, name = tempfile.mkstemp(prefix="fritzbox_debug.", suffix=".log")
+    os.close(fd)
+    logging.basicConfig(
+        filename=name,
+        level=logging.DEBUG,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s",
+    )
+    # requests' encoding detection is too chatty to be useful here
+    logging.getLogger("charset_normalizer").setLevel(logging.WARNING)
+    return Path(name)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+
+    if args.debug:
+        print(f"Debug output will be written to {setup_debug_logging()}")
+    else:
+        logging.basicConfig(format="%(levelname)s: %(message)s")
+
+    # make sure we log out when being terminated
+    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
+
+    try:
+        bundle = read_bundle(args.fullchain, args.privkey)
+    except OSError as e:
+        sys.exit(f"Cannot read certificate files: {e}")
+
+    try:
+        with FritzBox(args.baseurl).login(args.username, args.password) as box:
+            box.upload_certificate(bundle)
+    except requests.RequestException as e:
+        sys.exit(f"Communication with FRITZ!Box failed: {e}")
+    except FritzBoxError as e:
+        sys.exit(str(e))
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
