@@ -66,9 +66,17 @@ You have to provide a baseurl for your FRITZ!Box, a username, a password, a full
 | privkey   | `FRITZBOX_PRIVKEY`   | `-k`, `--privkey`   |
 | debug     | `FRITZBOX_DEBUG`     | `-d`, `--debug`     |
 
+In addition, there is the command line option `--accept-default-certificate` for the first upload, see [First upload](#first-upload).
+
 The certificate presented by the FRITZ!Box is verified. So use a baseurl with the hostname the certificate is issued for, e.g. `https://fritzbox.example.com`. Only `https` is supported. If no scheme is given, `https://` is used.
 
 For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty string or use the command line option `--debug`. The HTTP requests and responses will be written to a temporary file `fritzbox_debug.XXXXXXXX.log` in `$TMPDIR` (default `/tmp`) then. The script prints its location. The uploaded request body is never written to the debug file, as it contains the private key.
+
+### First upload
+
+Initially, the FRITZ!Box presents a self-signed default certificate, which cannot be verified. For the first upload, add the option `--accept-default-certificate`. The script then only checks that the FRITZ!Box presents a self-signed certificate issued for `fritz.box` and skips the verification for this run. Afterwards, it checks that the FRITZ!Box presents the uploaded certificate. If the FRITZ!Box presents another certificate, e.g. the one of a previous upload, the script refuses to run with this option.
+
+**This check does not authenticate the FRITZ!Box.** Anyone able to intercept the connection could obtain the private key and a session on your FRITZ!Box. So only use this option for the first upload and in a network you trust.
 
 ### Exit codes
 

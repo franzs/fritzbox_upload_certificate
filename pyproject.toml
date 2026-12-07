@@ -19,7 +19,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: System :: Networking",
 ]
-dependencies = ["requests"]
+dependencies = ["requests", "urllib3"]
 
 [project.urls]
 Homepage = "https://github.com/franzs/fritzbox_upload_certificate"

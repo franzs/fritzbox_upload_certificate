@@ -24,6 +24,7 @@ import hashlib
 import logging
 import os
 import signal
+import socket
 import ssl
 import sys
 import tempfile
@@ -35,6 +36,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import requests
+import urllib3
 
 if TYPE_CHECKING:
     from typing_extensions import Self
@@ -59,11 +61,19 @@ class FritzBox:
             box.upload_certificate(bundle)
     """
 
-    def __init__(self, baseurl: str) -> None:
+    def __init__(self, baseurl: str, accept_default_certificate: bool = False) -> None:
         self.baseurl = normalize_baseurl(baseurl)
         self.sid: str | None = None
         self.session = requests.Session()
         self.session.hooks["response"].append(_log_exchange)
+
+        if accept_default_certificate:
+            if not presents_default_certificate(self.baseurl):
+                raise FritzBoxError(
+                    "FRITZ!Box does not present its default certificate."
+                )
+            self.session.verify = False
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
     def __enter__(self) -> Self:
         return self
@@ -181,6 +191,29 @@ def normalize_baseurl(baseurl: str) -> str:
     return baseurl if "://" in baseurl else f"https://{baseurl}"
 
 
+def presents_default_certificate(baseurl: str) -> bool:
+    """Check if the FRITZ!Box presents its self-signed default certificate.
+
+    This is a plausibility check only. It does not authenticate the FRITZ!Box.
+    """
+    url = urllib.parse.urlsplit(baseurl)
+    address = (url.hostname or "", url.port or 443)
+    try:
+        pem = ssl.get_server_certificate(address, timeout=TIMEOUT)
+        # a self-signed certificate validates against itself
+        context = ssl.create_default_context(cadata=pem)
+        context.check_hostname = False
+        with (
+            socket.create_connection(address, timeout=TIMEOUT) as sock,
+            context.wrap_socket(sock, server_hostname=address[0]) as tls,
+        ):
+            names = tls.getpeercert().get("subjectAltName", ())  # type: ignore[union-attr]
+    except (OSError, ValueError) as e:
+        log.debug("Cannot check certificate presented by FRITZ!Box: %s", e)
+        return False
+    return ("DNS", "fritz.box") in names
+
+
 def read_bundle(fullchain: Path, privkey: Path) -> str:
     """Concatenate certificate chain and private key, dropping empty lines."""
     lines = [
@@ -230,6 +263,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=bool(env("FRITZBOX_DEBUG")),
         help="write HTTP requests and responses to a temporary file (env: FRITZBOX_DEBUG)",
     )  # fmt: skip
+    parser.add_argument(
+        "--accept-default-certificate",
+        action="store_true",
+        help="accept the self-signed default certificate of the FRITZ!Box without "
+        "verification, for the first upload only",
+    )
 
     args = parser.parse_args(argv)
 
@@ -282,8 +321,17 @@ def main(argv: list[str] | None = None) -> int:
         sys.exit(f"Cannot read certificate files: {e}")
 
     try:
-        with FritzBox(args.baseurl).login(args.username, args.password) as box:
+        fritzbox = FritzBox(args.baseurl, args.accept_default_certificate)
+        with fritzbox.login(args.username, args.password) as box:
             box.upload_certificate(bundle)
+    except requests.exceptions.SSLError as e:
+        hint = ""
+        if presents_default_certificate(normalize_baseurl(args.baseurl)):
+            hint = (
+                "\nThe FRITZ!Box presents its self-signed default certificate. "
+                "For the first upload, use --accept-default-certificate."
+            )
+        sys.exit(f"Communication with FRITZ!Box failed: {e}{hint}")
     except requests.RequestException as e:
         sys.exit(f"Communication with FRITZ!Box failed: {e}")
     except FritzBoxError as e:
