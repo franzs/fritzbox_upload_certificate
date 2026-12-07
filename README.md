@@ -9,9 +9,39 @@ There are two versions of the script:
 - `fritzbox_upload_certificate.py` is the **Python version**. New features will only be added to this version.
 - `fritzbox_upload_certificate.sh` is the original **shell version**. It is kept to ease migrating to the Python version, but it will not get new features. See [Migrating from the shell version](#migrating-from-the-shell-version).
 
-## Requirements
+## Installation
 
-The Python version requires Python >= 3.10 and the [requests](https://requests.readthedocs.io/) library. Either install requests from your distribution (e.g. `apt install python3-requests` or `dnf install python3-requests`) or via pip, or let [uv](https://docs.astral.sh/uv/) take care of it:
+The Python version requires Python >= 3.10. It is available on [PyPI](https://pypi.org/project/fritzbox-upload-certificate/) and as wheel attached to each [GitHub Release](https://github.com/franzs/fritzbox_upload_certificate/releases). Either way, the [requests](https://requests.readthedocs.io/) library is installed automatically, and the command `fritzbox-upload-certificate` becomes available.
+
+### With uv
+
+[uv](https://docs.astral.sh/uv/) installs the command in an isolated environment:
+
+```shell
+uv tool install fritzbox-upload-certificate
+```
+
+Update it with `uv tool upgrade fritzbox-upload-certificate`. To run it once without installing it, use `uvx fritzbox-upload-certificate`.
+
+### With pip
+
+```shell
+pip install fritzbox-upload-certificate
+```
+
+Update it with `pip install --upgrade fritzbox-upload-certificate`.
+
+### From a GitHub Release
+
+Both uv and pip can install the wheel attached to a GitHub Release, e.g. for version 0.1.0:
+
+```shell
+uv tool install https://github.com/franzs/fritzbox_upload_certificate/releases/download/v0.1.0/fritzbox_upload_certificate-0.1.0-py3-none-any.whl
+```
+
+### From the repository
+
+To run the script directly from a clone of this repository, let uv take care of the dependencies:
 
 ```shell
 uv run fritzbox_upload_certificate.py --help
@@ -53,7 +83,7 @@ For debugging set the environment variable `FRITZBOX_DEBUG` to any non-empty str
 Using command line options:
 
 ```shell
-./fritzbox_upload_certificate.py \
+fritzbox-upload-certificate \
   --baseurl https://fritzbox.example.com \
   --username admin \
   --password secret \
@@ -69,7 +99,7 @@ export FRITZBOX_USERNAME=admin
 export FRITZBOX_PASSWORD=secret
 export FRITZBOX_FULLCHAIN=./certificates/fritzbox.example.com.crt
 export FRITZBOX_PRIVKEY=./certificates/fritzbox.example.com.key
-./fritzbox_upload_certificate.py
+fritzbox-upload-certificate
 ```
 
 ## Limitations
