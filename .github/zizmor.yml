@@ -1,0 +1,8 @@
+# Configuration for https://docs.zizmor.sh/
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # own reusable workflows follow the moving major version tag
+        "franzs/python-workflows/*": ref-pin
+        "*": hash-pin
