@@ -40,6 +40,8 @@ dev = [
 ]
 
 [tool.uv]
+# only use releases that are at least 3 days old, like Renovate's minimumReleaseAge
+exclude-newer = "3 days"
 # rebuild the project when the version derived from git changes
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
