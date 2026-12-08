@@ -73,6 +73,7 @@ class FritzBox:
                 raise FritzBoxError(
                     "FRITZ!Box does not present its default certificate."
                 )
+            # Passed to each request, as REQUESTS_CA_BUNDLE would override it.
             self.session.verify = False
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -95,6 +96,7 @@ class FritzBox:
             params={"version": "2"},
             data=params or None,
             timeout=TIMEOUT,
+            verify=self.session.verify,
         )
         response.raise_for_status()
         try:
@@ -146,6 +148,7 @@ class FritzBox:
                 "BoxCertImportFile": ("BoxCert.pem", bundle, "application/octet-stream")
             },
             timeout=TIMEOUT,
+            verify=self.session.verify,
         )
         response.raise_for_status()
 
