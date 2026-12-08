@@ -3,3 +3,5 @@
 *.pem
 .direnv
 dist/
+.coverage
+__pycache__/
