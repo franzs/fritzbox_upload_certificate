@@ -30,7 +30,10 @@ fritzbox-upload-certificate = "fritzbox_upload_certificate:main"
 
 [dependency-groups]
 dev = [
+  "cryptography>=51.0.1",
   "mypy==2.4.1",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
   "ruff==0.17.6",
   "types-requests",
   "typing-extensions",
@@ -67,7 +70,17 @@ extend-select = [
   "UP",  # pyupgrade
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["fritzbox_upload_certificate"]
+
+[tool.coverage.report]
+show_missing = true
+
 [tool.mypy]
-files = ["fritzbox_upload_certificate.py"]
+files = ["fritzbox_upload_certificate.py", "tests"]
 python_version = "3.10"
 strict = true

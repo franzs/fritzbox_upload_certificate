@@ -166,7 +166,10 @@ The Python tooling is managed with [uv](https://docs.astral.sh/uv/). The same ch
 uv run ruff check
 uv run ruff format --check
 uv run mypy
+uv run pytest
 ```
+
+The tests run against a fake FRITZ!Box on localhost with certificates generated on the fly, so no real FRITZ!Box is needed.
 
 The shell version is checked with `shfmt --indent 2 --case-indent` and `shellcheck`.
 
