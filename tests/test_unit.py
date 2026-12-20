@@ -38,6 +38,18 @@ def test_pbkdf2_response_invalid_challenge(challenge: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("iter1", "iter2"), [(0, 2000), (999, 2000), (10000, 999), (1_000_001, 2000)]
+)
+def test_pbkdf2_response_implausible_iterations(iter1: int, iter2: int) -> None:
+    with pytest.raises(fuc.FritzBoxError, match="Implausible number of iterations"):
+        fuc.pbkdf2_response(f"2${iter1}$5A1711${iter2}$5A1722", "password")
+
+
+def test_pbkdf2_response_iteration_limits() -> None:
+    fuc.pbkdf2_response("2$1000$5a1711$1000000$5a1722", "password")
+
+
+@pytest.mark.parametrize(
     ("baseurl", "expected"),
     [
         ("fritz.box", "https://fritz.box"),

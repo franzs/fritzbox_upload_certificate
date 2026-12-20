@@ -197,7 +197,11 @@ class FakeBox:
 
     @property
     def challenge(self) -> str:
-        return "2$10$5a1711$20$5a1722" if self.pbkdf2 else "1234567z"
+        return (
+            "2$60000$c53a81f46844db185bd0d96400cd884c$6000$3bfcb933b3ea20f67b3300d350ddfaff"
+            if self.pbkdf2
+            else "1234567z"
+        )
 
     def present(self, identity: Identity, *chain: Identity) -> None:
         """Present the given certificate and chain on new connections."""

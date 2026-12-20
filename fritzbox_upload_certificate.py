@@ -52,6 +52,9 @@ CHALLENGE_VERSION = "2"
 PBKDF2_CHALLENGE = re.compile(
     rf"{CHALLENGE_VERSION}\$([0-9]+)\$([0-9a-f]+)\$([0-9]+)\$([0-9a-f]+)", re.IGNORECASE
 )
+# FRITZ!OS uses 60000 and 6000 iterations. Too few would make the response easy
+# to crack, too many would make the calculation take very long.
+PBKDF2_ITERATIONS = range(1_000, 1_000_001)
 
 
 class FritzBoxError(Exception):
@@ -185,11 +188,16 @@ def pbkdf2_response(challenge: str, password: str) -> str:
     if not match:
         raise FritzBoxError(f"Invalid challenge received: {challenge}")
     iter1, salt1, iter2, salt2 = match.groups()
+    rounds1, rounds2 = int(iter1), int(iter2)
+    if rounds1 not in PBKDF2_ITERATIONS or rounds2 not in PBKDF2_ITERATIONS:
+        raise FritzBoxError(
+            f"Implausible number of iterations in challenge: {challenge}"
+        )
     try:
         hash1 = hashlib.pbkdf2_hmac(
-            "sha256", password.encode(), bytes.fromhex(salt1), int(iter1)
+            "sha256", password.encode(), bytes.fromhex(salt1), rounds1
         )
-        hash2 = hashlib.pbkdf2_hmac("sha256", hash1, bytes.fromhex(salt2), int(iter2))
+        hash2 = hashlib.pbkdf2_hmac("sha256", hash1, bytes.fromhex(salt2), rounds2)
     except ValueError as e:  # odd number of hex digits
         raise FritzBoxError(f"Invalid challenge received: {challenge}") from e
     return f"{salt2}${hash2.hex()}"
