@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import logging
 import os
+import re
 import signal
 import socket
 import ssl
@@ -48,6 +49,9 @@ TIMEOUT = 30  # seconds
 
 INVALID_SID = "0" * 16
 CHALLENGE_VERSION = "2"
+PBKDF2_CHALLENGE = re.compile(
+    rf"{CHALLENGE_VERSION}\$([0-9]+)\$([0-9a-f]+)\$([0-9]+)\$([0-9a-f]+)", re.IGNORECASE
+)
 
 
 class FritzBoxError(Exception):
@@ -177,13 +181,16 @@ def pbkdf2_response(challenge: str, password: str) -> str:
     The challenge has the format "2$<iter1>$<salt1>$<iter2>$<salt2>", see AVM's
     technical note "Session-IDs im FRITZ!Box Webinterface".
     """
+    match = PBKDF2_CHALLENGE.fullmatch(challenge)
+    if not match:
+        raise FritzBoxError(f"Invalid challenge received: {challenge}")
+    iter1, salt1, iter2, salt2 = match.groups()
     try:
-        _, iter1, salt1, iter2, salt2 = challenge.split("$")
         hash1 = hashlib.pbkdf2_hmac(
             "sha256", password.encode(), bytes.fromhex(salt1), int(iter1)
         )
         hash2 = hashlib.pbkdf2_hmac("sha256", hash1, bytes.fromhex(salt2), int(iter2))
-    except ValueError as e:
+    except ValueError as e:  # odd number of hex digits
         raise FritzBoxError(f"Invalid challenge received: {challenge}") from e
     return f"{salt2}${hash2.hex()}"
 

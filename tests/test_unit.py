@@ -15,7 +15,23 @@ def test_pbkdf2_response() -> None:
     )
 
 
-@pytest.mark.parametrize("challenge", ["2$10000$5A1711$2000", "2$x$5A1711$2$5A", ""])
+@pytest.mark.parametrize(
+    "challenge",
+    [
+        "",
+        "2$10000$5A1711$2000",  # missing salt
+        "2$10000$5A1711$2000$5A1722$00",  # extra field
+        "3$10000$5A1711$2000$5A1722",  # other version
+        "2$x$5A1711$2000$5A1722",  # iterations not a number
+        "2$\uff11\uff10\uff10\uff10\uff10$5A1711$2000$5A1722",  # full-width digits
+        "2$+10000$5A1711$2000$5A1722",  # sign
+        "2$10_000$5A1711$2000$5A1722",  # underscore
+        "2$10000$$2000$5A1722",  # empty salt
+        "2$10000$5A1711$2000$5A 1722",  # space in salt
+        "2$10000$5A1711$2000$5A172",  # odd number of hex digits
+        "2$10000$5A1711$2000$5A1722\n",  # trailing newline
+    ],
+)
 def test_pbkdf2_response_invalid_challenge(challenge: str) -> None:
     with pytest.raises(fuc.FritzBoxError, match="Invalid challenge"):
         fuc.pbkdf2_response(challenge, "password")
