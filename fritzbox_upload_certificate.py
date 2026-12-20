@@ -47,6 +47,7 @@ log = logging.getLogger("fritzbox_upload_certificate")
 TIMEOUT = 30  # seconds
 
 INVALID_SID = "0" * 16
+CHALLENGE_VERSION = "2"
 
 
 class FritzBoxError(Exception):
@@ -93,7 +94,7 @@ class FritzBox:
         response = self.session.request(
             "POST" if params else "GET",
             f"{self.baseurl}/login_sid.lua",
-            params={"version": "2"},
+            params={"version": CHALLENGE_VERSION},
             data=params or None,
             timeout=TIMEOUT,
             verify=self.session.verify,
@@ -106,7 +107,7 @@ class FritzBox:
 
     def login(self, username: str, password: str) -> Self:
         challenge = self._call_login_sid().findtext("Challenge") or ""
-        if not challenge.startswith("2$"):
+        if not challenge.startswith(f"{CHALLENGE_VERSION}$"):
             raise FritzBoxError(
                 "FRITZ!Box does not offer PBKDF2 login. FRITZ!OS >= 7.24 is required."
             )
