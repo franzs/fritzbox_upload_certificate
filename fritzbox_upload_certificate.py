@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import logging
 import os
+import re
 import signal
 import socket
 import ssl
@@ -47,6 +48,13 @@ log = logging.getLogger("fritzbox_upload_certificate")
 TIMEOUT = 30  # seconds
 
 INVALID_SID = "0" * 16
+CHALLENGE_VERSION = "2"
+PBKDF2_CHALLENGE = re.compile(
+    rf"{CHALLENGE_VERSION}\$([0-9]+)\$([0-9a-f]+)\$([0-9]+)\$([0-9a-f]+)", re.IGNORECASE
+)
+# FRITZ!OS uses 60000 and 6000 iterations. Too few would make the response easy
+# to crack, too many would make the calculation take very long.
+PBKDF2_ITERATIONS = range(1_000, 1_000_001)
 
 
 class FritzBoxError(Exception):
@@ -93,7 +101,7 @@ class FritzBox:
         response = self.session.request(
             "POST" if params else "GET",
             f"{self.baseurl}/login_sid.lua",
-            params={"version": "2"},
+            params={"version": CHALLENGE_VERSION},
             data=params or None,
             timeout=TIMEOUT,
             verify=self.session.verify,
@@ -106,7 +114,7 @@ class FritzBox:
 
     def login(self, username: str, password: str) -> Self:
         challenge = self._call_login_sid().findtext("Challenge") or ""
-        if not challenge.startswith("2$"):
+        if not challenge.startswith(f"{CHALLENGE_VERSION}$"):
             raise FritzBoxError(
                 "FRITZ!Box does not offer PBKDF2 login. FRITZ!OS >= 7.24 is required."
             )
@@ -176,13 +184,21 @@ def pbkdf2_response(challenge: str, password: str) -> str:
     The challenge has the format "2$<iter1>$<salt1>$<iter2>$<salt2>", see AVM's
     technical note "Session-IDs im FRITZ!Box Webinterface".
     """
-    try:
-        _, iter1, salt1, iter2, salt2 = challenge.split("$")
-        hash1 = hashlib.pbkdf2_hmac(
-            "sha256", password.encode(), bytes.fromhex(salt1), int(iter1)
+    match = PBKDF2_CHALLENGE.fullmatch(challenge)
+    if not match:
+        raise FritzBoxError(f"Invalid challenge received: {challenge}")
+    iter1, salt1, iter2, salt2 = match.groups()
+    rounds1, rounds2 = int(iter1), int(iter2)
+    if rounds1 not in PBKDF2_ITERATIONS or rounds2 not in PBKDF2_ITERATIONS:
+        raise FritzBoxError(
+            f"Implausible number of iterations in challenge: {challenge}"
         )
-        hash2 = hashlib.pbkdf2_hmac("sha256", hash1, bytes.fromhex(salt2), int(iter2))
-    except ValueError as e:
+    try:
+        hash1 = hashlib.pbkdf2_hmac(
+            "sha256", password.encode(), bytes.fromhex(salt1), rounds1
+        )
+        hash2 = hashlib.pbkdf2_hmac("sha256", hash1, bytes.fromhex(salt2), rounds2)
+    except ValueError as e:  # odd number of hex digits
         raise FritzBoxError(f"Invalid challenge received: {challenge}") from e
     return f"{salt2}${hash2.hex()}"
 
