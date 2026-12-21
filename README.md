@@ -11,7 +11,7 @@ There are two versions of the script:
 
 ## Installation
 
-The Python version requires a FRITZ!Box with FRITZ!OS >= 7.24 and Python >= 3.10. It is available on [PyPI](https://pypi.org/project/fritzbox-upload-certificate/) and as wheel attached to each [GitHub Release](https://github.com/franzs/fritzbox_upload_certificate/releases). Either way, the [requests](https://requests.readthedocs.io/) library is installed automatically, and the command `fritzbox-upload-certificate` becomes available.
+The Python version requires a FRITZ!Box with FRITZ!OS >= 7.24 and Python >= 3.11. It is available on [PyPI](https://pypi.org/project/fritzbox-upload-certificate/) and as wheel attached to each [GitHub Release](https://github.com/franzs/fritzbox_upload_certificate/releases). Either way, the [requests](https://requests.readthedocs.io/) library is installed automatically, and the command `fritzbox-upload-certificate` becomes available.
 
 ### With uv
 
