@@ -35,13 +35,10 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Self
 
 import requests
 import urllib3
-
-if TYPE_CHECKING:
-    from typing_extensions import Self
 
 log = logging.getLogger("fritzbox_upload_certificate")
 
