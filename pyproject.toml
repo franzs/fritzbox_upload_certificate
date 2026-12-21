@@ -31,10 +31,10 @@ fritzbox-upload-certificate = "fritzbox_upload_certificate:main"
 [dependency-groups]
 dev = [
   "cryptography>=51.0.1",
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "pytest>=9.2.0",
   "pytest-cov>=7.1.0",
-  "ruff==0.17.7",
+  "ruff==0.17.8",
   "types-requests",
   "typing-extensions",
 ]
